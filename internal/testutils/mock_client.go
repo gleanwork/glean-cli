@@ -37,6 +37,9 @@ type MockTransport struct {
 	ContentType string
 	// Routes overrides the response per request URL path when the path is present
 	Routes map[string]MockResponse
+	// Sequence, when non-empty, supplies responses in request order, taking
+	// precedence over Routes and Body (e.g. successive pages of a paginated list)
+	Sequence []MockResponse
 	// Requests records all requests received for inspection
 	Requests []*http.Request
 }
@@ -53,6 +56,13 @@ func (m *MockTransport) Do(req *http.Request) (*http.Response, error) {
 		body = route.Body
 		statusCode = route.StatusCode
 		contentType = route.ContentType
+	}
+	if len(m.Sequence) > 0 {
+		next := m.Sequence[0]
+		m.Sequence = m.Sequence[1:]
+		body = next.Body
+		statusCode = next.StatusCode
+		contentType = next.ContentType
 	}
 	if statusCode == 0 {
 		statusCode = 200

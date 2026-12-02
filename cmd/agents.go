@@ -98,11 +98,7 @@ func newAgentsListCmd() *cobra.Command {
 		Endpoint: "/api/agents/search",
 		TextFn:   agentsListTextFn,
 		Run: func(ctx context.Context, sdk *glean.Glean, req components.PlatformAgentsSearchRequest) (any, error) {
-			resp, err := sdk.Agents.Search(ctx, req)
-			if err != nil {
-				return nil, err
-			}
-			return resp.PlatformAgentsSearchResponse, nil
+			return searchAllAgents(ctx, sdk, req)
 		},
 		LegacyRun: func(ctx context.Context, sdk *glean.Glean, rawJSON []byte) (any, error) {
 			var req components.SearchAgentsRequest
@@ -118,6 +114,32 @@ func newAgentsListCmd() *cobra.Command {
 			return resp.SearchAgentsResponse, nil
 		},
 	})
+}
+
+// searchAllAgents follows next_cursor until the platform reports no more pages
+// and returns every agent in one response. The platform caps a page at 100
+// agents, so a single call would silently truncate larger deployments.
+func searchAllAgents(ctx context.Context, sdk *glean.Glean, req components.PlatformAgentsSearchRequest) (*components.PlatformAgentsSearchResponse, error) {
+	var agents []components.PlatformAgent
+	for {
+		resp, err := sdk.Agents.Search(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		page := resp.PlatformAgentsSearchResponse
+		if page == nil {
+			return nil, fmt.Errorf("agents search returned an empty response")
+		}
+		agents = append(agents, page.Agents...)
+		if !page.HasMore {
+			page.Agents = agents
+			return page, nil
+		}
+		if page.NextCursor == nil || *page.NextCursor == "" {
+			return nil, fmt.Errorf("agents search reported more results but returned no next_cursor")
+		}
+		req.Cursor = page.NextCursor
+	}
 }
 
 // parseAgentIDRequest is the shared LegacyRun payload parse for get/schemas:
