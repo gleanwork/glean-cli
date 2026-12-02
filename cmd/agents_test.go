@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"testing"
 
 	"github.com/gkampitakis/go-snaps/snaps"
@@ -33,7 +34,9 @@ func TestAgentsListDryRun(t *testing.T) {
 	cmd.SetArgs([]string{"list", "--dry-run"})
 	err := cmd.Execute()
 	require.NoError(t, err)
-	snaps.MatchInlineSnapshot(t, b.String(), snaps.Inline(`{}
+	snaps.MatchInlineSnapshot(t, b.String(), snaps.Inline(`{
+  "page_size": 100
+}
 `))
 }
 
@@ -58,6 +61,64 @@ func TestAgentsListLive_UsesPlatformAPI(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, mock.Requests)
 	assert.Equal(t, "/api/agents/search", mock.Requests[0].URL.Path)
+}
+
+func TestAgentsListFollowsPagination(t *testing.T) {
+	usePlatformAPIs(t)
+	mock, cleanup := testutils.SetupTestWithResponse(t, nil)
+	defer cleanup()
+	mock.Sequence = []testutils.MockResponse{
+		{Body: []byte(`{"agents":[{"agent_id":"agent-1","name":"Alpha","capabilities":{}}],"has_more":true,"next_cursor":"cursor-1","request_id":"req-1"}`)},
+		{Body: []byte(`{"agents":[{"agent_id":"agent-2","name":"Beta","capabilities":{}}],"has_more":true,"next_cursor":"cursor-2","request_id":"req-2"}`)},
+		{Body: []byte(`{"agents":[{"agent_id":"agent-3","name":"Gamma","capabilities":{}}],"has_more":false,"next_cursor":null,"request_id":"req-3"}`)},
+	}
+
+	b := bytes.NewBufferString("")
+	cmd := NewCmdAgents()
+	cmd.SetOut(b)
+	cmd.SetArgs([]string{"list", "--json", `{"name":"a"}`})
+	require.NoError(t, cmd.Execute())
+
+	require.Len(t, mock.Requests, 3)
+	var cursors []any
+	for _, req := range mock.Requests {
+		assert.Equal(t, "/api/agents/search", req.URL.Path)
+		raw, err := io.ReadAll(req.Body)
+		require.NoError(t, err)
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(raw, &body))
+		assert.Equal(t, "a", body["name"], "every page must repeat the name filter the cursor is bound to")
+		cursors = append(cursors, body["cursor"])
+	}
+	assert.Equal(t, []any{nil, "cursor-1", "cursor-2"}, cursors)
+
+	var resp struct {
+		Agents []struct {
+			AgentID string `json:"agent_id"`
+		} `json:"agents"`
+		HasMore bool `json:"has_more"`
+	}
+	require.NoError(t, json.Unmarshal(b.Bytes(), &resp))
+	var ids []string
+	for _, a := range resp.Agents {
+		ids = append(ids, a.AgentID)
+	}
+	assert.Equal(t, []string{"agent-1", "agent-2", "agent-3"}, ids)
+	assert.False(t, resp.HasMore)
+}
+
+func TestAgentsListMissingNextCursorErrors(t *testing.T) {
+	usePlatformAPIs(t)
+	mock, cleanup := testutils.SetupTestWithResponse(t, []byte(`{"agents":[],"has_more":true,"request_id":"req-1"}`))
+	defer cleanup()
+	cmd := NewCmdAgents()
+	cmd.SetOut(bytes.NewBufferString(""))
+	cmd.SetErr(bytes.NewBufferString(""))
+	cmd.SetArgs([]string{"list"})
+	err := cmd.Execute()
+	require.Error(t, err, "has_more without next_cursor must not loop forever")
+	assert.Contains(t, err.Error(), "next_cursor")
+	assert.Len(t, mock.Requests, 1)
 }
 
 func TestAgentsListGateClosedFallsBack(t *testing.T) {
