@@ -21,41 +21,6 @@ func TestAnswersHelp(t *testing.T) {
 	assert.Contains(t, b.String(), "Usage")
 }
 
-// list
-
-func TestAnswersListDryRun(t *testing.T) {
-	// Dry-run must not require auth — SDK init is deferred until after the dry-run check.
-	b := bytes.NewBufferString("")
-	cmd := NewCmdAnswers()
-	cmd.SetOut(b)
-	cmd.SetArgs([]string{"list", "--dry-run"})
-	err := cmd.Execute()
-	require.NoError(t, err)
-	var req map[string]any
-	require.NoError(t, json.Unmarshal(b.Bytes(), &req), "dry-run output must be valid JSON")
-	snaps.MatchInlineSnapshot(t, b.String(), snaps.Inline(`{}
-`))
-}
-
-func TestAnswersListInvalidJSON(t *testing.T) {
-	cmd := NewCmdAnswers()
-	cmd.SetErr(bytes.NewBufferString(""))
-	cmd.SetArgs([]string{"list", "--json", "not valid json"})
-	err := cmd.Execute()
-	assert.Error(t, err, "invalid JSON must return error")
-}
-
-func TestAnswersListLive(t *testing.T) {
-	_, cleanup := testutils.SetupTestWithResponse(t, []byte(`{}`))
-	defer cleanup()
-	b := bytes.NewBufferString("")
-	cmd := NewCmdAnswers()
-	cmd.SetOut(b)
-	cmd.SetArgs([]string{"list"})
-	err := cmd.Execute()
-	require.NoError(t, err)
-}
-
 // get
 
 func TestAnswersGetDryRun(t *testing.T) {

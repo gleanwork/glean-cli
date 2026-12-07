@@ -154,7 +154,7 @@ glean agents run --json '{"agent_id":"my-agent","input":{"query":"test"}}'`,
 
 	schema.Register(schema.CommandSchema{
 		Command:     "answers",
-		Description: "Manage Glean answers. Subcommands: list, get, create, update, delete.",
+		Description: "Manage Glean answers. Subcommands: get, create, update, delete.",
 		WhenToUse:   "Manage curated Q&A answer cards shown for matching queries.",
 		Surface:     schema.SurfaceLegacy,
 		Flags: map[string]schema.FlagSchema{
@@ -162,7 +162,7 @@ glean agents run --json '{"agent_id":"my-agent","input":{"query":"test"}}'`,
 			"--output":  {Type: "enum", Enum: []string{"json", "ndjson", "text"}, Default: "json"},
 			"--dry-run": {Type: "boolean", Default: false},
 		},
-		Example: `glean answers list | jq '.[].id'`,
+		Example: `glean answers get --json '{"answerId":123}'`,
 	})
 
 	schema.Register(schema.CommandSchema{
