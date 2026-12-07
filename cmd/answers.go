@@ -18,31 +18,15 @@ func NewCmdAnswers() *cobra.Command {
 Answers are curated Q&A pairs that surface authoritative responses in search results.
 
 Example:
-  glean answers list
   glean answers get --json '{"answerId":123}'`,
 	}
 	cmd.AddCommand(
-		newAnswersListCmd(),
 		newAnswersGetCmd(),
 		newAnswersCreateCmd(),
 		newAnswersUpdateCmd(),
 		newAnswersDeleteCmd(),
 	)
 	return cmd
-}
-
-func newAnswersListCmd() *cobra.Command {
-	return cmdutil.Build(cmdutil.Spec[components.ListAnswersRequest]{
-		Use:   "list",
-		Short: "List answers (deprecated: answer boards are being removed by Glean in October 2026)",
-		Run: func(ctx context.Context, sdk *glean.Glean, req components.ListAnswersRequest) (any, error) {
-			resp, err := sdk.Client.Answers.List(ctx, req, nil)
-			if err != nil {
-				return nil, err
-			}
-			return resp.ListAnswersResponse, nil
-		},
-	})
 }
 
 func newAnswersGetCmd() *cobra.Command {
