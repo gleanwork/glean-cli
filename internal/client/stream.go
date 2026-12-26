@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gleanwork/api-client-go/models/components"
@@ -29,7 +30,8 @@ const streamTimeout = 10 * time.Minute
 //
 // The response body is NDJSON: each line is a complete ChatResponse JSON object.
 // Only messages with messageType == "CONTENT" carry user-facing text; callers
-// should skip UPDATE, CONTROL, DEBUG, etc.
+// should skip UPDATE, CONTROL, DEBUG, etc., and report ERROR messages, which
+// arrive with HTTP 200 (see ChatMessageError).
 func StreamChat(ctx context.Context, cfg *config.Config, req components.ChatRequest) (io.ReadCloser, error) {
 	serverURL := cfg.GleanServerURL
 	if serverURL == "" {
@@ -84,4 +86,24 @@ func StreamChat(ctx context.Context, cfg *config.Config, req components.ChatRequ
 	streamLog.Log("stream connected: HTTP %d", resp.StatusCode)
 
 	return resp.Body, nil
+}
+
+// ChatMessageError returns an error for a message with messageType ERROR, which
+// the server sends when it fails while processing the request, and nil for any
+// other message. The HTTP status is 200 either way.
+func ChatMessageError(msg components.ChatMessage) error {
+	if msg.MessageType == nil || *msg.MessageType != components.MessageTypeError {
+		return nil
+	}
+	var sb strings.Builder
+	for _, frag := range msg.Fragments {
+		if frag.Text != nil {
+			sb.WriteString(*frag.Text)
+		}
+	}
+	text := strings.TrimSpace(sb.String())
+	if text == "" {
+		text = "the server reported an error without details"
+	}
+	return fmt.Errorf("chat failed: %s", text)
 }

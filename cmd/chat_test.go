@@ -37,6 +37,14 @@ func TestContentOnly(t *testing.T) {
 		assert.Equal(t, "valid", result)
 	})
 
+	t.Run("ERROR message returns its text as an error with the partial answer", func(t *testing.T) {
+		ndjson := `{"messages":[{"author":"GLEAN_AI","messageType":"CONTENT","fragments":[{"text":"Refunds are allowed within 30 days, except"}]}]}
+{"messages":[{"author":"GLEAN_AI","messageType":"ERROR","fragments":[{"text":"The model stopped responding."}]}]}`
+		result, err := contentOnly(ndjson)
+		require.ErrorContains(t, err, "The model stopped responding.")
+		assert.Equal(t, "Refunds are allowed within 30 days, except", result)
+	})
+
 	t.Run("empty input returns empty string no error", func(t *testing.T) {
 		result, err := contentOnly("")
 		require.NoError(t, err)
@@ -59,6 +67,32 @@ func TestChatJSONPayloadSetsStreamTrue(t *testing.T) {
 	})
 	err := cmd.Execute()
 	require.NoError(t, err, "chat --json must succeed (not fail with content-type error)")
+}
+
+func TestChatServerErrorFails(t *testing.T) {
+	const failed = `{"messages":[{"author":"GLEAN_AI","messageType":"ERROR","fragments":[{"text":"You have reached your daily limit."}]}]}` + "\n"
+	const partial = `{"messages":[{"author":"GLEAN_AI","messageType":"CONTENT","fragments":[{"text":"Refunds are allowed"}]}]}` + "\n"
+	tests := []struct{ name, stream, stdout string }{
+		{"no answer", failed, ""},
+		{"answer cut short", partial + failed, "Refunds are allowed\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, cleanup := testutils.SetupTestWithResponse(t, []byte(tt.stream))
+			defer cleanup()
+
+			b := bytes.NewBufferString("")
+			cmd := NewCmdChat()
+			cmd.SetOut(b)
+			cmd.SetErr(&bytes.Buffer{})
+			cmd.SetArgs([]string{"What is the refund policy?"})
+			cmd.SilenceUsage = true
+
+			err := cmd.Execute()
+			require.ErrorContains(t, err, "You have reached your daily limit.")
+			assert.Equal(t, tt.stdout, b.String())
+		})
+	}
 }
 
 func TestChatStdinPipe(t *testing.T) {
