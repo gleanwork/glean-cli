@@ -19,8 +19,11 @@ import (
 // contentOnly extracts the user-visible text from a chat NDJSON stream.
 // It skips UPDATE/CONTROL/DEBUG messages (internal reasoning/progress)
 // and only collects CONTENT message fragments, stripping stage preamble lines.
+// An ERROR message means the server could not finish the answer: contentOnly
+// returns an error carrying its text, with any answer text that came before it.
 func contentOnly(ndjson string) (string, error) {
 	var sb strings.Builder
+	var chatErr error
 	var parseErrors int
 	for _, line := range strings.Split(ndjson, "\n") {
 		line = strings.TrimSpace(line)
@@ -33,6 +36,9 @@ func contentOnly(ndjson string) (string, error) {
 			continue
 		}
 		for _, msg := range resp.Messages {
+			if err := gleanClient.ChatMessageError(msg); err != nil && chatErr == nil {
+				chatErr = err
+			}
 			// Only CONTENT messages carry user-facing text.
 			if msg.MessageType != nil && *msg.MessageType != components.MessageTypeContent {
 				continue
@@ -45,6 +51,9 @@ func contentOnly(ndjson string) (string, error) {
 		}
 	}
 	result := sb.String()
+	if chatErr != nil {
+		return result, chatErr
+	}
 	if result == "" && parseErrors > 0 {
 		return "", fmt.Errorf("failed to parse %d response lines", parseErrors)
 	}
@@ -198,13 +207,10 @@ func executeChat(cmd *cobra.Command, chatReq components.ChatRequest, showSpinner
 		return nil
 	}
 
+	// On an error, text holds the part of the answer that arrived before it.
 	text, err := contentOnly(*resp.ChatRequestStream)
-	if err != nil {
-		return err
+	if text != "" {
+		fmt.Fprintln(cmd.OutOrStdout(), strings.TrimSpace(text))
 	}
-	if text == "" {
-		return nil
-	}
-	fmt.Fprintln(cmd.OutOrStdout(), strings.TrimSpace(text))
-	return nil
+	return err
 }

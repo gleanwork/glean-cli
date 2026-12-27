@@ -3,12 +3,15 @@ package tui
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gleanwork/api-client-go/models/components"
+	"github.com/gleanwork/glean-cli/internal/auth/authtest"
 	"github.com/gleanwork/glean-cli/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -92,6 +95,34 @@ func TestStreamCompleteMsgErrorSurfaces(t *testing.T) {
 
 	rendered := result.renderConversation()
 	assert.Contains(t, rendered, "Could not reach Glean", "friendly error must appear in rendered conversation")
+}
+
+// TestCallAPIServerErrorSurfaces verifies that an ERROR message in the stream
+// ends the request with an error instead of an empty or cut-short answer.
+func TestCallAPIServerErrorSurfaces(t *testing.T) {
+	const failed = `{"messages":[{"author":"GLEAN_AI","messageType":"ERROR","fragments":[{"text":"You have reached your daily limit."}]}]}` + "\n"
+	const partial = `{"messages":[{"author":"GLEAN_AI","messageType":"CONTENT","fragments":[{"text":"Refunds are allowed"}]}]}` + "\n"
+	for name, stream := range map[string]string{"no answer": failed, "answer cut short": partial + failed} {
+		t.Run(name, func(t *testing.T) {
+			authtest.IsolateAuthState(t)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(stream))
+			}))
+			defer srv.Close()
+
+			m := newTestModel(t)
+			m.cfg = &config.Config{GleanServerURL: srv.URL, GleanToken: "tok"}
+			_ = m.callAPI()
+			var done streamCompleteMsg
+			for msg := range m.streamCh {
+				if c, ok := msg.(streamCompleteMsg); ok {
+					done = c
+				}
+			}
+			require.ErrorContains(t, done.err, "You have reached your daily limit.")
+			assert.Empty(t, done.text)
+		})
+	}
 }
 
 // TestStreamCompleteMsgClearsMsgsOnChatID verifies CHK-038: once chatID is received

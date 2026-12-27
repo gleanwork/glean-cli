@@ -609,6 +609,7 @@ func (m *Model) callAPI() tea.Cmd {
 		var textBuf strings.Builder
 		var sources []Source
 		var returnedChatID *string
+		var chatErr error
 		seen := map[string]bool{}
 
 		scanner := bufio.NewScanner(body)
@@ -636,6 +637,10 @@ func (m *Model) callAPI() tea.Cmd {
 					continue
 				}
 				switch *apiMsg.MessageType {
+				case components.MessageTypeError:
+					if chatErr == nil {
+						chatErr = client.ChatMessageError(apiMsg)
+					}
 				case components.MessageTypeUpdate:
 					// Extract Glean thinking stage and emit live to the TUI.
 					for _, frag := range apiMsg.Fragments {
@@ -679,6 +684,11 @@ func (m *Model) callAPI() tea.Cmd {
 		if err := scanner.Err(); err != nil {
 			parseLog.Log("scanner error after %d lines: %v", lineNum, err)
 			ch <- streamCompleteMsg{err: err}
+			return
+		}
+		if chatErr != nil {
+			parseLog.Log("server reported an error in the stream: %v", chatErr)
+			ch <- streamCompleteMsg{err: chatErr}
 			return
 		}
 		parseLog.Log("stream complete: %d lines processed", lineNum)
