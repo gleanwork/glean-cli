@@ -24,10 +24,23 @@ type agentIDRequest struct {
 // takes the agent ID as a path parameter (POST /api/agents/{agent_id}/runs),
 // so the CLI folds it into the --json body alongside the run inputs.
 type agentRunRequest struct {
-	AgentID  string                            `json:"agent_id"`
-	Input    map[string]any                    `json:"input,omitempty"`
-	Messages []components.PlatformMessageInput `json:"messages,omitempty"`
-	Metadata map[string]any                    `json:"metadata,omitempty"`
+	AgentID       string                            `json:"agent_id"`
+	Input         map[string]any                    `json:"input,omitempty"`
+	Messages      []components.PlatformMessageInput `json:"messages,omitempty"`
+	Metadata      map[string]any                    `json:"metadata,omitempty"`
+	ExecutionMode *components.ExecutionMode         `json:"execution_mode,omitempty"`
+}
+
+// agentRunIDRequest addresses one run of an agent.
+type agentRunIDRequest struct {
+	AgentID string `json:"agent_id"`
+	RunID   string `json:"run_id"`
+}
+
+type agentRunRespondRequest struct {
+	AgentID   string                                        `json:"agent_id"`
+	RunID     string                                        `json:"run_id"`
+	Responses []components.PlatformAgentRunApprovalDecision `json:"responses"`
 }
 
 func NewCmdAgents() *cobra.Command {
@@ -45,18 +58,27 @@ automatically because its request body differs between the two surfaces. Set
 GLEAN_LEGACY_APIS=1 to use the classic API directly (run then expects the
 classic messages/fragments body).
 
+Set "execution_mode":"DURABLE" in the run body to start a persisted run that
+returns immediately with its run ID. Use the runs subcommands to check,
+cancel, or approve it; they use the platform API only.
+
 Example:
   glean agents list
   glean agents get --json '{"agent_id":"<id>"}'
   glean agents schemas --json '{"agent_id":"<id>"}'
   glean agents run --json '{"agent_id":"<id>","input":{"query":"summarize Q1 results"}}'
-  glean agents run --json '{"agent_id":"<id>","messages":[{"role":"user","content":[{"type":"text","text":"summarize Q1 results"}]}]}'`,
+  glean agents run --json '{"agent_id":"<id>","messages":[{"role":"user","content":[{"type":"text","text":"summarize Q1 results"}]}]}'
+  glean agents run --json '{"agent_id":"<id>","input":{"query":"summarize Q1 results"},"execution_mode":"DURABLE"}'
+  glean agents runs get --json '{"agent_id":"<id>","run_id":"<run>"}'
+  glean agents runs cancel --json '{"agent_id":"<id>","run_id":"<run>"}'
+  glean agents runs respond --json '{"agent_id":"<id>","run_id":"<run>","responses":[{"interaction_id":"<interaction>","decision":"APPROVE"}]}'`,
 	}
 	cmd.AddCommand(
 		newAgentsListCmd(),
 		newAgentsGetCmd(),
 		newAgentsSchemasCmd(),
 		newAgentsRunCmd(),
+		newAgentsRunsCmd(),
 	)
 	return cmd
 }
@@ -199,12 +221,17 @@ func newAgentsRunCmd() *cobra.Command {
 				return nil, fmt.Errorf("agent_id is required in the --json payload")
 			}
 			resp, err := sdk.Agents.CreateRun(ctx, req.AgentID, components.PlatformAgentRunCreateRequest{
-				Input:    req.Input,
-				Messages: req.Messages,
-				Metadata: req.Metadata,
+				Input:         req.Input,
+				Messages:      req.Messages,
+				Metadata:      req.Metadata,
+				ExecutionMode: req.ExecutionMode,
 			})
 			if err != nil {
 				return nil, err
+			}
+			// DURABLE runs answer 201 with the stored run instead of waiting.
+			if resp.PlatformAgentRunWaitResponse == nil && resp.PlatformAgentRunResponse != nil {
+				return resp.PlatformAgentRunResponse, nil
 			}
 			return resp.PlatformAgentRunWaitResponse, nil
 		},
@@ -220,4 +247,81 @@ func newAgentsRunCmd() *cobra.Command {
 			return resp.AgentRunWaitResponse, nil
 		},
 	})
+}
+
+func requireAgentRun(agentID, runID string) error {
+	if agentID == "" || runID == "" {
+		return fmt.Errorf("agent_id and run_id are required in the --json payload")
+	}
+	return nil
+}
+
+// newAgentsRunsCmd groups the platform run-lifecycle calls. The classic API
+// has no equivalent, so these never fall back.
+func newAgentsRunsCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "runs",
+		Short: "Check, cancel, or approve an agent run",
+	}
+	cmd.AddCommand(
+		cmdutil.Build(cmdutil.Spec[agentRunIDRequest]{
+			Use:          "get",
+			Short:        "Get the status and output of a run",
+			JSONRequired: true,
+			Run: func(ctx context.Context, sdk *glean.Glean, req agentRunIDRequest) (any, error) {
+				if err := requireAgentRun(req.AgentID, req.RunID); err != nil {
+					return nil, err
+				}
+				resp, err := sdk.Agents.GetRun(ctx, req.AgentID, req.RunID)
+				if err != nil {
+					return nil, err
+				}
+				return resp.PlatformAgentRunResponse, nil
+			},
+		}),
+		cmdutil.Build(cmdutil.Spec[agentRunIDRequest]{
+			Use:          "cancel",
+			Short:        "Cancel a run",
+			JSONRequired: true,
+			Run: func(ctx context.Context, sdk *glean.Glean, req agentRunIDRequest) (any, error) {
+				if err := requireAgentRun(req.AgentID, req.RunID); err != nil {
+					return nil, err
+				}
+				resp, err := sdk.Agents.CancelRun(ctx, req.AgentID, components.PlatformAgentRunCancellationRequest{RunID: req.RunID})
+				if err != nil {
+					return nil, err
+				}
+				return resp.PlatformAgentRunResponse, nil
+			},
+		}),
+		cmdutil.Build(cmdutil.Spec[agentRunRespondRequest]{
+			Use:          "respond",
+			Short:        "Approve or reject the pending actions of a run",
+			JSONRequired: true,
+			Run: func(ctx context.Context, sdk *glean.Glean, req agentRunRespondRequest) (any, error) {
+				if err := requireAgentRun(req.AgentID, req.RunID); err != nil {
+					return nil, err
+				}
+				if len(req.Responses) == 0 {
+					return nil, fmt.Errorf("responses is required in the --json payload")
+				}
+				for i, r := range req.Responses {
+					// Key normalization is top-level only, so a nested
+					// "interactionId" would otherwise arrive here as "".
+					if r.InteractionID == "" {
+						return nil, fmt.Errorf("responses[%d].interaction_id is required", i)
+					}
+				}
+				resp, err := sdk.Agents.RespondToRun(ctx, req.AgentID, components.PlatformAgentRunResponsesRequest{
+					RunID:     req.RunID,
+					Responses: req.Responses,
+				})
+				if err != nil {
+					return nil, err
+				}
+				return resp.PlatformAgentRunResponse, nil
+			},
+		}),
+	)
+	return cmd
 }

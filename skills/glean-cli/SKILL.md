@@ -41,7 +41,7 @@ export GLEAN_SERVER_URL=<your Glean server URL>
 |---------|-------------|-----|
 | `glean activity` | Report page-view activity events or submit result feedback to improve ranking. | legacy |
 | `glean agent-help` | Start every session here: discover available commands, exact flags, payload shapes, and whether the environment is authenticated — without static docs in context. | local |
-| `glean agents` | Discover and execute Glean agents (AI workflows). Use schemas first to learn an agent's expected input, then run. | platform |
+| `glean agents` | Discover and execute Glean agents (AI workflows). Use schemas first to learn an agent's expected input, then run. For long runs, set execution_mode DURABLE and poll with runs get; use runs respond to approve or reject pending tool actions. | platform |
 | `glean announcements` | Publish or manage company announcements surfaced in Glean. | legacy |
 | `glean answers` | Manage curated Q&A answer cards shown for matching queries. | legacy |
 | `glean api` | Escape hatch: call any Glean API endpoint directly (classic /rest/api/v1/* or platform /api/*) when no dedicated subcommand exists. | raw |
