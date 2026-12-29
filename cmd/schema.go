@@ -88,6 +88,20 @@ glean shortcuts create --json '{"data":{"inputAlias":"test/link","destinationUrl
 	})
 
 	schema.Register(schema.CommandSchema{
+		Command:     "skills",
+		Description: "Manage Glean skills via the platform Skills API (/api/skills/...). Subcommands: list, get, versions, validate, create, preview, import, sync.",
+		WhenToUse:   "Validate, create, or import reusable skills from GitHub, keep imported skills in sync, and read back skill metadata and versions.",
+		Surface:     schema.SurfacePlatform,
+		Flags: map[string]schema.FlagSchema{
+			"--json":    {Type: "string", Description: "JSON request body. get/sync/versions: {\"skill_id\":\"<id>\"}. validate/create: {\"file\":\"<path to SKILL.md, .zip, or .skill>\"}. preview: {\"source_url\":\"<GitHub URL>\"}. import: {\"source_urls\":[...]}. list/versions accept page_size and cursor"},
+			"--output":  {Type: "enum", Enum: []string{"json", "ndjson", "text"}, Default: "json"},
+			"--dry-run": {Type: "boolean", Default: false},
+		},
+		Example: `glean skills list | jq '.results[].skill_id'
+glean skills validate --json '{"file":"./SKILL.md"}'`,
+	})
+
+	schema.Register(schema.CommandSchema{
 		Command:     "agents",
 		Description: "Manage and run Glean agents via the platform API (/api/agents/...). list/get/schemas fall back to the classic API when the platform API is not enabled; run does not (its body shape differs per surface). GLEAN_LEGACY_APIS=1 forces the classic API. Subcommands: list, get, schemas, run.",
 		WhenToUse:   "Discover and execute Glean agents (AI workflows). Use schemas first to learn an agent's expected input, then run.",

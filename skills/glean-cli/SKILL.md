@@ -54,6 +54,7 @@ export GLEAN_SERVER_URL=<your Glean server URL>
 | `glean pins` | Pin a document to a search query so it always surfaces for that query. | legacy |
 | `glean search` | Find documents, messages, and content across all connected datasources. Start here for any 'find X' task. | platform |
 | `glean shortcuts` | Create or resolve go-links (short memorable URLs like go/roadmap). | legacy |
+| `glean skills` | Validate, create, or import reusable skills from GitHub, keep imported skills in sync, and read back skill metadata and versions. | platform |
 | `glean tools` | Discover and execute Glean tools (actions) such as creating tickets or sending messages. | legacy |
 | `glean verification` | Track and update document freshness verification (verify docs, send reminders). | legacy |
 
