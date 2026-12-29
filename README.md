@@ -240,7 +240,7 @@ All namespace commands accept `--json`, `--output`, `--fields`, and `--dry-run`.
 | Namespace             | Subcommands                                                             | Description                                    |
 | --------------------- | ----------------------------------------------------------------------- | ---------------------------------------------- |
 | `glean agents`        | `list`, `get`, `schemas`, `run`                                         | Manage and invoke Glean AI agents              |
-| `glean answers`       | `list`, `get`, `create`, `update`, `delete`                             | Curated Q&A pairs                              |
+| `glean answers`       | `get`, `create`, `update`, `delete`                                     | Curated Q&A pairs                              |
 | `glean announcements` | `create`, `update`, `delete`                                            | Time-bounded company announcements             |
 | `glean collections`   | `list`, `get`, `create`, `update`, `delete`, `add-items`, `delete-item` | Curated document collections                   |
 | `glean documents`     | `get`, `summarize`, `get-by-facets`, `get-permissions`                  | Document retrieval and summarization           |
