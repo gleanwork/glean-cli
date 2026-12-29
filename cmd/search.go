@@ -106,6 +106,10 @@ GLEAN_LEGACY_APIS=1 to use the classic API directly.
 Results are written as JSON to stdout by default, making the output easy to
 pipe to jq or other tools.
 
+Use 'glean search filters' to list visible datasources and common filter
+fields before filtering. To search for the literal word "filters", use
+'glean search -- filters'.
+
 Example:
   glean search "vacation policy"
   glean search "vacation policy" | jq '.results[].title'
@@ -255,7 +259,30 @@ Example:
 	cmd.Flags().StringSlice("response-hints", []string{"RESULTS", "QUERY_METADATA"}, "Response hints (RESULTS, QUERY_METADATA, etc)")
 	cmd.Flags().Int("facet-bucket-size", 10, "Maximum number of facet buckets to return")
 
+	cmd.AddCommand(newCmdSearchFilters())
 	return cmd
+}
+
+func newCmdSearchFilters() *cobra.Command {
+	return &cobra.Command{
+		Use:   "filters",
+		Short: "List available search filters",
+		Long: `List datasources and common built-in filter fields visible to the
+authenticated user. Returns the platform filter catalog as JSON without
+running a search. The catalog is not exhaustive.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			sdk, err := gleanClient.NewFromConfig()
+			if err != nil {
+				return err
+			}
+			resp, err := sdk.Search.ListFilters(cmd.Context(), nil, nil)
+			if err != nil {
+				return fmt.Errorf("search filters request failed: %w", err)
+			}
+			return output.WriteJSON(cmd.OutOrStdout(), resp.PlatformSearchFiltersResponse)
+		},
+	}
 }
 
 // platformIgnoredFlags returns the explicitly-set search flags that have no

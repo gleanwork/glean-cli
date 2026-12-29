@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/gleanwork/glean-cli/internal/auth/authtest"
 	"github.com/gleanwork/glean-cli/internal/platform"
 	"github.com/gleanwork/glean-cli/internal/testutils"
 	"github.com/stretchr/testify/assert"
@@ -88,6 +89,53 @@ func TestSearchCommand_BasicQuery_UsesPlatformAPI(t *testing.T) {
 
 	require.NotEmpty(t, mock.Requests)
 	assert.Equal(t, platformSearchPath, mock.Requests[0].URL.Path)
+}
+
+func TestSearchFiltersCommand_ReturnsCatalog(t *testing.T) {
+	authtest.IsolateAuthState(t)
+	usePlatformAPIs(t)
+	const catalog = `{"datasources":[{"datasource":"gdrive","filters":[{"field":"type","type":"string","operators":[]}]}],"request_id":"req-filters"}`
+	mock, cleanup := testutils.SetupTestWithResponse(t, []byte(catalog))
+	defer cleanup()
+
+	root := NewCmdRoot()
+	buf := &bytes.Buffer{}
+	root.SetOut(buf)
+	root.SetArgs([]string{"search", "filters"})
+	require.NoError(t, root.Execute())
+
+	require.Len(t, mock.Requests, 1)
+	assert.Equal(t, "GET", mock.Requests[0].Method)
+	assert.Equal(t, "/api/search/filters", mock.Requests[0].URL.RequestURI())
+	assert.Equal(t, "Bearer test-token", mock.Requests[0].Header.Get("Authorization"))
+	assert.JSONEq(t, catalog, buf.String())
+}
+
+func TestSearchFiltersCommand_Unavailable(t *testing.T) {
+	authtest.IsolateAuthState(t)
+	usePlatformAPIs(t)
+	mock, cleanup := testutils.SetupTestWithResponse(t, nil)
+	defer cleanup()
+	mock.Routes = map[string]testutils.MockResponse{"/api/search/filters": gateClosedResponse()}
+
+	root := NewCmdRoot()
+	buf := &bytes.Buffer{}
+	root.SetOut(buf)
+	root.SetArgs([]string{"search", "filters"})
+	require.ErrorContains(t, root.Execute(), "search filters request failed")
+	assert.Empty(t, buf.String())
+	require.Len(t, mock.Requests, 1)
+	assert.Equal(t, "/api/search/filters", mock.Requests[0].URL.Path)
+}
+
+func TestSearchCommand_LiteralFiltersQuery(t *testing.T) {
+	usePlatformAPIs(t)
+	root := NewCmdRoot()
+	buf := &bytes.Buffer{}
+	root.SetOut(buf)
+	root.SetArgs([]string{"search", "--dry-run", "--", "filters"})
+	require.NoError(t, root.Execute())
+	assert.Contains(t, buf.String(), `"query": "filters"`)
 }
 
 func TestSearchCommand_PlatformOutputNotCleansed(t *testing.T) {
