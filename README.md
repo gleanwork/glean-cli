@@ -249,6 +249,7 @@ All namespace commands accept `--json`, `--output`, `--fields`, and `--dry-run`.
 | `glean messages`      | `get`                                                                   | Retrieve indexed messages (Slack, Teams, etc.) |
 | `glean pins`          | `list`, `get`, `create`, `update`, `remove`                             | Promoted search results                        |
 | `glean shortcuts`     | `list`, `get`, `create`, `update`, `delete`                             | Go-links / memorable short URLs                |
+| `glean skills`        | `list`, `get`, `versions`, `validate`, `create`, `preview`, `import`, `sync` | Reusable skills for Glean Assistant and agents |
 | `glean tools`         | `list`, `run`                                                           | Glean platform tools                           |
 | `glean verification`  | `list`, `verify`, `remind`                                              | Document verification and review               |
 | `glean activity`      | `report`, `feedback`                                                    | User activity reporting                        |

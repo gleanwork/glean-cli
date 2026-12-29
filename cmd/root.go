@@ -156,6 +156,7 @@ func NewCmdRoot() *cobra.Command {
 		NewCmdMessages(),
 		NewCmdPins(),
 		NewCmdShortcuts(),
+		NewCmdSkills(),
 		NewCmdTools(),
 		NewCmdVerification(),
 	} {
