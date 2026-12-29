@@ -203,6 +203,11 @@ glean search --dry-run "test"
 | `--json`                | Raw SDK request body (overrides all flags)               |
 | `--dry-run`             | Print request body without sending                       |
 
+Run `glean search filters` to list datasources and common built-in filter
+fields visible to the authenticated user. It returns a non-exhaustive JSON
+catalog from the platform API without running a search. To search for the
+literal word `filters`, use `glean search -- filters`.
+
 ### `glean chat`
 
 ```bash snippet=readme/snippet-08.sh

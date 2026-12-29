@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/gleanwork/glean-cli/internal/auth/authtest"
 	"github.com/gleanwork/glean-cli/internal/schema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -97,6 +98,7 @@ func TestAgentHelp_CommandDetail(t *testing.T) {
 }
 
 func TestAgentHelp_JSON(t *testing.T) {
+	authtest.IsolateAuthState(t)
 	usePlatformAPIs(t)
 	root := NewCmdRoot()
 	buf := &bytes.Buffer{}
@@ -107,15 +109,20 @@ func TestAgentHelp_JSON(t *testing.T) {
 	var envelope struct {
 		Context map[string]any `json:"context"`
 		Command struct {
-			Path    string                    `json:"path"`
-			Surface string                    `json:"surface"`
-			Flags   map[string]map[string]any `json:"flags"`
+			Path        string                    `json:"path"`
+			Surface     string                    `json:"surface"`
+			Flags       map[string]map[string]any `json:"flags"`
+			Subcommands []struct {
+				Path string `json:"path"`
+			} `json:"subcommands"`
 		} `json:"command"`
 	}
 	require.NoError(t, json.Unmarshal(buf.Bytes(), &envelope))
 	assert.Equal(t, "search", envelope.Command.Path)
 	assert.Equal(t, schema.SurfacePlatform, envelope.Command.Surface)
 	assert.Contains(t, envelope.Command.Flags, "--page-size")
+	require.Len(t, envelope.Command.Subcommands, 1)
+	assert.Equal(t, "search filters", envelope.Command.Subcommands[0].Path)
 }
 
 func TestAgentHelp_UnknownCommand(t *testing.T) {
