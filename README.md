@@ -239,7 +239,7 @@ All namespace commands accept `--json`, `--output`, `--fields`, and `--dry-run`.
 
 | Namespace             | Subcommands                                                             | Description                                    |
 | --------------------- | ----------------------------------------------------------------------- | ---------------------------------------------- |
-| `glean agents`        | `list`, `get`, `schemas`, `run`                                         | Manage and invoke Glean AI agents              |
+| `glean agents`        | `list`, `get`, `schemas`, `run`, `runs`                                 | Manage and invoke Glean AI agents              |
 | `glean answers`       | `list`, `get`, `create`, `update`, `delete`                             | Curated Q&A pairs                              |
 | `glean announcements` | `create`, `update`, `delete`                                            | Time-bounded company announcements             |
 | `glean collections`   | `list`, `get`, `create`, `update`, `delete`, `add-items`, `delete-item` | Curated document collections                   |
@@ -288,6 +288,12 @@ glean agents schemas --json '{"agentId":"<id>"}'
 
 # Run an agent
 glean agents run --json '{"agentId":"<id>","messages":[{"author":"USER","fragments":[{"text":"summarize Q1 results"}]}]}'
+
+# Start a durable run, then poll, approve a pending action, or cancel it
+glean agents run --json '{"agentId":"<id>","input":{"query":"test"},"executionMode":"DURABLE"}'
+glean agents runs get --json '{"agentId":"<id>","runId":"<run-id>"}'
+glean agents runs respond --json '{"agentId":"<id>","runId":"<run-id>","responses":[{"interaction_id":"<interaction-id>","decision":"APPROVE"}]}'
+glean agents runs cancel --json '{"agentId":"<id>","runId":"<run-id>"}'
 ```
 
 ## Agent Workflow
