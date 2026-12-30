@@ -48,6 +48,7 @@ glean search --json '{"query":"Q1 reports","page_size":5,"datasources":["conflue
 			"--message": {Type: "string", Description: "Chat message (positional arg)", Required: true},
 			"--timeout": {Type: "integer", Default: 30000, Description: "Request timeout in milliseconds"},
 			"--save":    {Type: "boolean", Default: true, Description: "Save the chat session"},
+			"--no-save": {Type: "boolean", Default: false, Description: "Do not save the chat session"},
 			"--dry-run": {Type: "boolean", Default: false, Description: "Print request body without sending"},
 		},
 		Example: `glean chat "What are the company holidays?"
