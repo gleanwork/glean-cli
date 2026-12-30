@@ -107,6 +107,38 @@ func TestChatStdinEmpty(t *testing.T) {
 	assert.Contains(t, err.Error(), "no message provided")
 }
 
+func TestChatSaveFlags(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"default", nil, `"saveChat": true`},
+		{"--no-save", []string{"--no-save"}, `"saveChat": false`},
+		{"--save=false", []string{"--save=false"}, `"saveChat": false`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := bytes.NewBufferString("")
+			cmd := NewCmdChat()
+			cmd.SetOut(b)
+			cmd.SetArgs(append(tt.args, "--dry-run", "test"))
+
+			require.NoError(t, cmd.Execute())
+			assert.Contains(t, b.String(), tt.want)
+		})
+	}
+
+	t.Run("--save and --no-save conflict", func(t *testing.T) {
+		cmd := NewCmdChat()
+		cmd.SetOut(&bytes.Buffer{})
+		cmd.SetErr(&bytes.Buffer{})
+		cmd.SetArgs([]string{"--save", "--no-save", "--dry-run", "test"})
+
+		require.ErrorContains(t, cmd.Execute(), "none of the others can be")
+	})
+}
+
 func TestChatCommand(t *testing.T) {
 	fixtures := testutils.NewFixtures(t,
 		"basic_chat_response.json",

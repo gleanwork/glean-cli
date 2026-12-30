@@ -54,6 +54,7 @@ func contentOnly(ndjson string) (string, error) {
 // NewCmdChat creates and returns the chat command.
 func NewCmdChat() *cobra.Command {
 	var saveChat bool
+	var noSave bool
 	var jsonPayload string
 	var dryRun bool
 
@@ -76,6 +77,9 @@ Example:
   glean chat                                # interactive multiline input, Ctrl+D to send`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if noSave {
+				saveChat = false
+			}
 			if jsonPayload == "" && len(args) == 0 {
 				message, err := readStdin()
 				if err != nil {
@@ -120,7 +124,9 @@ Example:
 
 	cmd.Flags().StringVar(&jsonPayload, "json", "", "Complete JSON chat request body (overrides all other flags)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the request body without sending it")
-	cmd.Flags().BoolVar(&saveChat, "save", true, "Persist this conversation to chat history (use --no-save for agent/script use to avoid polluting history)")
+	cmd.Flags().BoolVar(&saveChat, "save", true, "Persist this conversation to chat history")
+	cmd.Flags().BoolVar(&noSave, "no-save", false, "Do not persist this conversation to chat history (for agent/script use to avoid polluting history)")
+	cmd.MarkFlagsMutuallyExclusive("save", "no-save")
 
 	return cmd
 }

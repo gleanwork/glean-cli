@@ -223,6 +223,7 @@ This enables multiline messages and piping input from other commands.
 | `--json`    | Raw SDK request body (overrides all flags)      |
 | `--dry-run` | Print request body without sending              |
 | `--save`    | Persist chat for continuation (default true)    |
+| `--no-save` | Do not persist the chat                         |
 
 ### `glean api`
 
