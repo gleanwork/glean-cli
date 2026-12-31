@@ -208,11 +208,15 @@ glean search --dry-run "test"
 ```bash snippet=readme/snippet-08.sh
 glean chat "What are our company holidays?"
 glean chat --timeout 120000 "Summarize all Q1 OKRs across teams"
-glean chat --json '{"messages":[{"author":"USER","messageType":"CONTENT","fragments":[{"text":"What is Glean?"}]}]}'
+glean chat --json '{"input":"What is Glean?","store":false}'
 glean chat --dry-run "test"
 echo "What is Glean?" | glean chat
 glean chat                                # interactive multiline input, Ctrl+D to send
 ```
+
+Chat is served by the platform Chat API (`POST /api/chat`). If it isn't enabled on your
+instance, `glean chat` falls back to the classic API with a warning. Set `GLEAN_LEGACY_APIS=1`
+to use the classic API directly; `--json` then takes the classic request shape.
 
 When called without a message argument, `glean chat` reads from stdin until EOF (Ctrl+D).
 This enables multiline messages and piping input from other commands.
@@ -220,7 +224,7 @@ This enables multiline messages and piping input from other commands.
 | Flag        | Description                                     |
 | ----------- | ----------------------------------------------- |
 | `--timeout` | Request timeout in milliseconds (default 60000) |
-| `--json`    | Raw SDK request body (overrides all flags)      |
+| `--json`    | Platform request body (overrides all flags)     |
 | `--dry-run` | Print request body without sending              |
 | `--save`    | Persist chat for continuation (default true)    |
 

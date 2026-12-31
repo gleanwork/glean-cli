@@ -40,18 +40,18 @@ glean search --json '{"query":"Q1 reports","page_size":5,"datasources":["conflue
 
 	schema.Register(schema.CommandSchema{
 		Command:     "chat",
-		Description: "Have a conversation with Glean AI. Streams response to stdout.",
+		Description: "Have a conversation with Glean AI via the platform Chat API (POST /api/chat). Streams the response and prints the answer to stdout. Falls back to the classic API with a warning when the platform API is not enabled; GLEAN_LEGACY_APIS=1 forces the classic API.",
 		WhenToUse:   "Ask Glean AI a question that needs a synthesized, cited answer reasoned over company knowledge, rather than a raw list of results.",
-		Surface:     schema.SurfaceLegacy,
+		Surface:     schema.SurfacePlatform,
 		Flags: map[string]schema.FlagSchema{
-			"--json":    {Type: "string", Description: "Complete JSON chat request body (overrides individual flags)"},
+			"--json":    {Type: "string", Description: "Complete JSON request body in the platform shape: input (string or messages array), store, conversation_id (overrides individual flags). With GLEAN_LEGACY_APIS=1, parsed as the classic shape"},
 			"--message": {Type: "string", Description: "Chat message (positional arg)", Required: true},
 			"--timeout": {Type: "integer", Default: 30000, Description: "Request timeout in milliseconds"},
 			"--save":    {Type: "boolean", Default: true, Description: "Save the chat session"},
 			"--dry-run": {Type: "boolean", Default: false, Description: "Print request body without sending"},
 		},
 		Example: `glean chat "What are the company holidays?"
-glean chat --json '{"messages":[{"author":"USER","messageType":"CONTENT","fragments":[{"text":"What is Glean?"}]}]}'`,
+glean chat --json '{"input":"What is Glean?","store":false}'`,
 	})
 
 	schema.Register(schema.CommandSchema{
